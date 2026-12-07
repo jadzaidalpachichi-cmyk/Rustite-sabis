@@ -38,6 +38,15 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.launch
 
 /** Rustite Android browser with a dark, neon-accented gaming-browser aesthetic. */
 class MainActivity : ComponentActivity() {
@@ -635,10 +644,13 @@ browser = WebView(this)
             signIn.isEnabled = user == null
             verify.isEnabled = user != null && !user.isEmailVerified
             signOut.isEnabled = user != null
+            val googleAlreadyLinked = user?.providerData?.any { it.providerId == "google.com" } == true
+            googleLink.isEnabled = user != null && user.isEmailVerified && !googleAlreadyLinked
             register.alpha = if (register.isEnabled) 1f else 0.45f
             signIn.alpha = if (signIn.isEnabled) 1f else 0.45f
             verify.alpha = if (verify.isEnabled) 1f else 0.45f
             signOut.alpha = if (signOut.isEnabled) 1f else 0.45f
+            googleLink.alpha = if (googleLink.isEnabled) 1f else 0.45f
         }
         fun refresh() {
             val user = try { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser } catch (_: Exception) { null }
@@ -712,9 +724,7 @@ browser = WebView(this)
                 Toast.makeText(this, if (task.isSuccessful) "Verification email sent." else task.exception?.localizedMessage ?: "Could not send verification email.", Toast.LENGTH_LONG).show()
             }
         }
-        googleLink.setOnClickListener {
-            Toast.makeText(this, "Google account linking is temporarily unavailable while we update the sign-in flow. Email sign-in and cloud sync are still available.", Toast.LENGTH_LONG).show()
-        }
+        googleLink.setOnClickListener { startGoogleAccountLink(googleLink) }
         syncNow.setOnClickListener { showCloudSyncChoices() }
         signOut.setOnClickListener {
             cloudSyncEnabled = false
@@ -732,6 +742,95 @@ browser = WebView(this)
         refresh()
     }
 
+
+
+    private fun startGoogleAccountLink(button: Button) {
+        val auth = try {
+            com.google.firebase.auth.FirebaseAuth.getInstance()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Firebase is not configured yet.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val user = auth.currentUser
+        if (user == null) {
+            Toast.makeText(this, "Sign in to your Rustite account first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!user.isEmailVerified) {
+            Toast.makeText(this, "Verify your Rustite email before linking Google.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (user.providerData.any { it.providerId == "google.com" }) {
+            Toast.makeText(this, "A Google account is already linked.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // This OAuth client ID is generated from the current google-services.json.
+        // If it is absent, the Firebase config needs to be downloaded again after
+        // enabling Google as an Authentication provider.
+        val clientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (clientIdResource == 0) {
+            Toast.makeText(this, "Google sign-in config is missing. Download the updated google-services.json from Firebase and rebuild.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        button.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                val googleOption = GetGoogleIdOption.Builder()
+                    .setServerClientId(getString(clientIdResource))
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleOption)
+                    .build()
+                val credentialResult = CredentialManager.create(this@MainActivity)
+                    .getCredential(this@MainActivity, request)
+                val selectedCredential = credentialResult.credential
+                if (selectedCredential !is CustomCredential ||
+                    selectedCredential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    button.isEnabled = true
+                    Toast.makeText(this@MainActivity, "Google did not return a supported sign-in credential.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+
+                val googleIdToken = GoogleIdTokenCredential.createFrom(selectedCredential.data).idToken
+                if (auth.currentUser?.uid != user.uid) {
+                    button.isEnabled = true
+                    Toast.makeText(this@MainActivity, "Your Rustite sign-in changed. Please try again.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                val googleCredential = com.google.firebase.auth.GoogleAuthProvider.getCredential(googleIdToken, null)
+                user.linkWithCredential(googleCredential).addOnCompleteListener { task ->
+                    button.isEnabled = true
+                    if (task.isSuccessful) {
+                        Toast.makeText(this@MainActivity, "Google account linked to your Rustite account.", Toast.LENGTH_LONG).show()
+                        accountStatusRefresh?.invoke()
+                    } else {
+                        val error = task.exception
+                        val message = when (error) {
+                            is com.google.firebase.auth.FirebaseAuthUserCollisionException ->
+                                "That Google account is already linked to another Firebase account. Rustite won't merge accounts or cloud data automatically."
+                            else -> error?.localizedMessage ?: "Could not link the Google account."
+                        }
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                        accountStatusRefresh?.invoke()
+                    }
+                }
+            } catch (_: GetCredentialCancellationException) {
+                button.isEnabled = true
+                Toast.makeText(this@MainActivity, "Google account selection cancelled.", Toast.LENGTH_SHORT).show()
+            } catch (error: GetCredentialException) {
+                button.isEnabled = true
+                Toast.makeText(this@MainActivity, error.localizedMessage ?: "Could not open Google account selection.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                button.isEnabled = true
+                Toast.makeText(this@MainActivity, error.localizedMessage ?: "Google account linking failed.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private fun addCurrentBookmark() {
         val url = normalizedTabUrl(browser.url)
