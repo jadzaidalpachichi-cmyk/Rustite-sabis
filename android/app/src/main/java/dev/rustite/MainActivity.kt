@@ -44,7 +44,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.lifecycleScope
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
@@ -777,11 +777,12 @@ browser = WebView(this)
         button.isEnabled = false
         lifecycleScope.launch {
             try {
-                val googleOption = GetGoogleIdOption.Builder()
-                    .setServerClientId(getString(clientIdResource))
-                    .setFilterByAuthorizedAccounts(false)
-                    .setAutoSelectEnabled(false)
-                    .build()
+                // For an explicit user-triggered linking button, use the dedicated
+                // Sign in with Google option. It launches Google's account chooser
+                // rather than requiring Credential Manager to find a saved credential.
+                val googleOption = GetSignInWithGoogleOption.Builder(
+                    getString(clientIdResource)
+                ).build()
                 val request = GetCredentialRequest.Builder()
                     .addCredentialOption(googleOption)
                     .build()
