@@ -1,1 +1,47 @@
-{"api_tool_source":"files/read","results":[{"version_id":null,"name":"google-services.json","mime_type":"application/json","size_bytes":1315,"created_at":null,"modified_at":null,"file_provider":"native","library_file_id":"libfile_5c8b475c25a88191a5c842890d2bd384","ref_id":"file_000000004e30820a9779ef76bf2bb01c","file_id":"file_000000004e30820a9779ef76bf2bb01c","surface":"conversation","requested_file_id":"file_000000004e30820a9779ef76bf2bb01c","start_line":1,"end_line":47,"total_lines":47,"has_more":false,"pages":[],"num_pages":0,"warnings":[],"api_tool_source":"files/read","read_index":0,"mode":"full","include_text":true,"include_images":false,"requested_start_page":null,"requested_end_page":null,"next_start_line":null,"next_start_page":null,"next_read":null,"next_image_read":null,"content":["{\n  \"project_info\": {\n    \"project_number\": \"340348732296\",\n    \"project_id\": \"rustite-8bfd9\",\n    \"storage_bucket\": \"rustite-8bfd9.firebasestorage.app\"\n  },\n  \"client\": [\n    {\n      \"client_info\": {\n        \"mobilesdk_app_id\": \"1:340348732296:android:50b42fa2da8732fe2df03d\",\n        \"android_client_info\": {\n          \"package_name\": \"dev.rustite.browser\"\n        }\n      },\n      \"oauth_client\": [\n        {\n          \"client_id\": \"340348732296-0tfvdpd4bnmk9ftcs7b3jifla1k5jbuv.apps.googleusercontent.com\",\n          \"client_type\": 1,\n          \"android_info\": {\n            \"package_name\": \"dev.rustite.browser\",\n            \"certificate_hash\": \"221c192528cd726ce23327bef3cfce0e1e4cda3e\"\n          }\n        },\n        {\n          \"client_id\": \"340348732296-9clrntq14eebml9nt8a7kasovhb9p2ku.apps.googleusercontent.com\",\n          \"client_type\": 3\n        }\n      ],\n      \"api_key\": [\n        {\n          \"current_key\": \"AIzaSyAWKltkNA15FzpBioVTdlG_AyqCYNFi3vY\"\n        }\n      ],\n      \"services\": {\n        \"appinvite_service\": {\n          \"other_platform_oauth_client\": [\n            {\n              \"client_id\": \"340348732296-9clrntq14eebml9nt8a7kasovhb9p2ku.apps.googleusercontent.com\",\n              \"client_type\": 3\n            }\n          ]\n        }\n      }\n    }\n  ],\n  \"configuration_version\": \"1\"\n}"]}],"warnings":[]}
+{
+  "project_info": {
+    "project_number": "340348732296",
+    "project_id": "rustite-8bfd9",
+    "storage_bucket": "rustite-8bfd9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:340348732296:android:50b42fa2da8732fe2df03d",
+        "android_client_info": {
+          "package_name": "dev.rustite.browser"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "340348732296-0tfvdpd4bnmk9ftcs7b3jifla1k5jbuv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "dev.rustite.browser",
+            "certificate_hash": "221c192528cd726ce23327bef3cfce0e1e4cda3e"
+          }
+        },
+        {
+          "client_id": "340348732296-9clrntq14eebml9nt8a7kasovhb9p2ku.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWKltkNA15FzpBioVTdlG_AyqCYNFi3vY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "340348732296-9clrntq14eebml9nt8a7kasovhb9p2ku.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
