@@ -822,6 +822,16 @@ browser = WebView(this)
             } catch (_: GetCredentialCancellationException) {
                 button.isEnabled = true
                 Toast.makeText(this@MainActivity, "Google account selection cancelled.", Toast.LENGTH_SHORT).show()
+            } catch (_: androidx.credentials.exceptions.NoCredentialException) {
+                button.isEnabled = true
+                Toast.makeText(this@MainActivity, "No Google account is available to Rustite on this device. Add a Google account in Android Settings, then try linking again.", Toast.LENGTH_LONG).show()
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_ADD_ACCOUNT).putExtra(
+                        android.provider.Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google")
+                    ))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Open Android Settings → Accounts → Add account → Google.", Toast.LENGTH_LONG).show()
+                }
             } catch (error: GetCredentialException) {
                 button.isEnabled = true
                 Toast.makeText(this@MainActivity, error.localizedMessage ?: "Could not open Google account selection.", Toast.LENGTH_LONG).show()
