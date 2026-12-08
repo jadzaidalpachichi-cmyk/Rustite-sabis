@@ -499,6 +499,7 @@ browser = WebView(this)
     private fun showBrowserMenu(anchor: View) {
         val entries = mutableListOf<Pair<String, () -> Unit>>()
         entries.add("Settings" to { showSettings() })
+        entries.add("Developer Console" to { showDeveloperConsole() })
         entries.add("Rustite account" to { showAccountScreen() })
         entries.add("Check for updates" to { checkForUpdates() })
         entries.add("Secure DNS · Android Private DNS" to { openSecureDnsSettings() })
@@ -560,6 +561,61 @@ browser = WebView(this)
         menuDialog.show()
         menuDialog.window?.setLayout(-1, minOf(resources.displayMetrics.heightPixels * 82 / 100, dp(650)))
         menuDialog.window?.setGravity(Gravity.BOTTOM)
+    }
+
+    // Local-only diagnostic log. Sensitive credential fields are redacted before storage.
+    private fun recordDevError(source: String, message: String, error: Throwable? = null) {
+        try {
+            val store = getSharedPreferences("rustite_dev_console", MODE_PRIVATE)
+            val logs = org.json.JSONArray(store.getString("entries", "[]") ?: "[]")
+            val detail = message + if (error == null) "" else "\n" + android.util.Log.getStackTraceString(error)
+            val redacted = detail
+                .replace(Regex("(?i)(password|passwd|access_token|id_token|refresh_token|authorization)\\s*[:=]\\s*[^\\s,;]+"), "$1=[REDACTED]")
+                .replace(Regex("(?i)(api_key|client_secret)\\s*[:=]\\s*[^\\s,;]+"), "$1=[REDACTED]")
+                .take(12000)
+            logs.put(org.json.JSONObject().put("time", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())).put("source", source.take(100)).put("detail", redacted))
+            val trimmed = org.json.JSONArray()
+            for (i in maxOf(0, logs.length() - 80) until logs.length()) trimmed.put(logs.getJSONObject(i))
+            store.edit().putString("entries", trimmed.toString()).apply()
+            android.util.Log.e("RustiteDevConsole", source + ": " + message, error)
+        } catch (_: Exception) { }
+    }
+
+    private fun showDeveloperConsole() {
+        val screen = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16)); setBackgroundColor(backgroundColor) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(makeButton("‹", panelColor, textColor, 44).apply { contentDescription = "Back to browser"; setOnClickListener { setContentView(browserRoot) } })
+        header.addView(TextView(this).apply { text = "  DEVELOPER CONSOLE"; textSize = 18f; setTextColor(textColor); typeface = android.graphics.Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, -2, 1f))
+        screen.addView(header)
+        screen.addView(TextView(this).apply { text = "On-device diagnostic history · newest entries last · maximum 80 entries"; textSize = 12f; setTextColor(mutedColor); setPadding(0, dp(10), 0, dp(12)) })
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val copy = makeButton("Copy logs", accentColor, Color.WHITE, 44)
+        val clear = makeButton("Clear logs", panelColor, textColor, 44)
+        actions.addView(copy, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
+        actions.addView(clear, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6) })
+        screen.addView(actions)
+        val body = TextView(this).apply { textSize = 12f; setTextColor(textColor); typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true); setPadding(dp(12), dp(12), dp(12), dp(12)); background = rounded(panelColor, 12) }
+        fun readLogs(): String {
+            val logs = try { org.json.JSONArray(getSharedPreferences("rustite_dev_console", MODE_PRIVATE).getString("entries", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+            if (logs.length() == 0) return "No diagnostic entries yet. Captured errors will appear here."
+            return (0 until logs.length()).joinToString("\n\n") { i ->
+                val item = logs.optJSONObject(i) ?: org.json.JSONObject()
+                "[" + item.optString("time") + "] " + item.optString("source") + "\n" + item.optString("detail")
+            }
+        }
+        body.text = readLogs()
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = true; addView(body) }
+        screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
+        copy.setOnClickListener {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Rustite diagnostic logs", readLogs()))
+            Toast.makeText(this, "Diagnostic logs copied.", Toast.LENGTH_SHORT).show()
+        }
+        clear.setOnClickListener {
+            android.app.AlertDialog.Builder(this).setTitle("Clear developer logs?").setMessage("This removes diagnostic history stored on this device.")
+                .setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> getSharedPreferences("rustite_dev_console", MODE_PRIVATE).edit().clear().apply(); body.text = readLogs() }.show()
+        }
+        setContentView(screen)
     }
 
     private fun openSecureDnsSettings() {
@@ -811,6 +867,7 @@ browser = WebView(this)
                         accountStatusRefresh?.invoke()
                     } else {
                         val error = task.exception
+                        if (error != null) recordDevError("Google account linking", "Firebase linkWithCredential failed", error)
                         val message = when (error) {
                             is com.google.firebase.auth.FirebaseAuthUserCollisionException ->
                                 "That Google account is already linked to another Firebase account. Rustite won't merge accounts or cloud data automatically."
@@ -824,6 +881,7 @@ browser = WebView(this)
                 button.isEnabled = true
                 val detail = error.localizedMessage ?: error.javaClass.simpleName
                 android.util.Log.e("RustiteGoogleLink", "Google account linking failed during Credential Manager authorization: $detail", error)
+                recordDevError("Google account linking", "Credential Manager authorization failed", error)
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Google account linking failed")
                     .setMessage("Credential Manager returned this error:\n\n$detail\n\nCheck that Google Play services is current and that the selected Google account is active on this device.")
@@ -841,9 +899,11 @@ browser = WebView(this)
                 }
             } catch (error: GetCredentialException) {
                 button.isEnabled = true
+                recordDevError("Google account linking", "Credential Manager request failed", error)
                 Toast.makeText(this@MainActivity, error.localizedMessage ?: "Could not open Google account selection.", Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
                 button.isEnabled = true
+                recordDevError("Google account linking", "Unexpected Google linking failure", error)
                 Toast.makeText(this@MainActivity, error.localizedMessage ?: "Google account linking failed.", Toast.LENGTH_LONG).show()
             }
         }
