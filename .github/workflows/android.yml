@@ -51,12 +51,6 @@ jobs:
           fi
       - name: Show Android debug signing fingerprints
         run: |
-          keytool -list -v \\
-            -keystore "$HOME/.android/debug.keystore" \\
-            -storepass android \\
-            -alias AndroidDebugKey \\
-            | grep -E "SHA1:|      - name: Show Android debug signing fingerprints
-        run: |
           test -f "$HOME/.android/debug.keystore" || { echo "Debug keystore was not created or restored." >&2; exit 1; }
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias AndroidDebugKey | grep -E "SHA1:|SHA256:"
       - name: Build debug APK
