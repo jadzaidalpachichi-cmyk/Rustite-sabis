@@ -820,9 +820,14 @@ browser = WebView(this)
                         accountStatusRefresh?.invoke()
                     }
                 }
-            } catch (_: GetCredentialCancellationException) {
+            } catch (error: GetCredentialCancellationException) {
                 button.isEnabled = true
-                Toast.makeText(this@MainActivity, "Google account selection cancelled.", Toast.LENGTH_SHORT).show()
+                android.util.Log.e("RustiteGoogleLink", "Credential Manager Google authorization was cancelled or rejected", error)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Google authorization did not complete. Check that Google Play services is updated, then try again. Details: ${error.localizedMessage ?: "authorization cancelled"}",
+                    Toast.LENGTH_LONG
+                ).show()
             } catch (_: androidx.credentials.exceptions.NoCredentialException) {
                 button.isEnabled = true
                 Toast.makeText(this@MainActivity, "No Google account is available to Rustite on this device. Add a Google account in Android Settings, then try linking again.", Toast.LENGTH_LONG).show()
