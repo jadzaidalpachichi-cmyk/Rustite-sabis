@@ -12,8 +12,8 @@ android {
         applicationId = "dev.rustite.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.1.4"
+        versionCode = 19
+        versionName = "1.1.9"
     }
 
     signingConfigs {
