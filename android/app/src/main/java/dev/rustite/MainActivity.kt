@@ -605,7 +605,7 @@ browser = WebView(this)
         val status = TextView(this).apply {
             textSize = 13f; setTextColor(accentColor); typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
-        val description = TextView(this).apply {            text = "Create a Rustite account with email, or sign in to an existing one. Email verification is required. Account sync will be added in a later step."
+        val description = TextView(this).apply {            text = "Create or sign in to your Rustite account with email. Email verification is required for cloud sync. Link Google optionally, then sync your tabs, bookmarks, and settings. Website passwords are never synced."
             textSize = 14f; setTextColor(textColor); setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(0, dp(12), 0, dp(16))
         }
@@ -822,12 +822,13 @@ browser = WebView(this)
                 }
             } catch (error: GetCredentialCancellationException) {
                 button.isEnabled = true
-                android.util.Log.e("RustiteGoogleLink", "Credential Manager Google authorization was cancelled or rejected", error)
-                Toast.makeText(
-                    this@MainActivity,
-                    "Google authorization did not complete. Check that Google Play services is updated, then try again. Details: ${error.localizedMessage ?: "authorization cancelled"}",
-                    Toast.LENGTH_LONG
-                ).show()
+                val detail = error.localizedMessage ?: error.javaClass.simpleName
+                android.util.Log.e("RustiteGoogleLink", "Google account linking failed during Credential Manager authorization: $detail", error)
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Google account linking failed")
+                    .setMessage("Credential Manager returned this error:\n\n$detail\n\nCheck that Google Play services is current and that the selected Google account is active on this device.")
+                    .setPositiveButton("OK", null)
+                    .show()
             } catch (_: androidx.credentials.exceptions.NoCredentialException) {
                 button.isEnabled = true
                 Toast.makeText(this@MainActivity, "No Google account is available to Rustite on this device. Add a Google account in Android Settings, then try linking again.", Toast.LENGTH_LONG).show()
