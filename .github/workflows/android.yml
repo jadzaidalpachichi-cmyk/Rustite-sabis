@@ -31,14 +31,24 @@ jobs:
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Create debug signing key for fingerprint report
+      # Keep the debug certificate stable between ephemeral GitHub runners.
+      # Debug signing keys are not release secrets; this cache preserves the
+      # identity so Firebase OAuth fingerprints and installed APK updates work.
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: rustite-android-debug-signing-key-v1
+      - name: Create debug signing key if cache is empty
         run: |
-          mkdir -p "$HOME/.config/.android"
-          keytool -genkeypair -v \
-            -keystore "$HOME/.config/.android/debug.keystore" \
-            -storepass android -keypass android \
-            -alias AndroidDebugKey -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -keypass android \
+              -alias AndroidDebugKey -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
       - name: Show Android signing fingerprints
         working-directory: android
         run: gradle :app:signingReport
