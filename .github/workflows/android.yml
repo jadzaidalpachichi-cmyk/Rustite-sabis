@@ -49,9 +49,13 @@ jobs:
               -alias AndroidDebugKey -dname "CN=Android Debug,O=Android,C=US" \
               -keyalg RSA -keysize 2048 -validity 10000
           fi
-      - name: Show Android signing fingerprints
-        working-directory: android
-        run: gradle :app:signingReport
+      - name: Show Android debug signing fingerprints
+        run: |
+          keytool -list -v \\
+            -keystore "$HOME/.android/debug.keystore" \\
+            -storepass android \\
+            -alias AndroidDebugKey \\
+            | grep -E "SHA1:|SHA256:"
       - name: Build debug APK
         working-directory: android
         run: gradle :app:assembleDebug
